@@ -4,6 +4,9 @@
 
 # ─── QT MODULES ──────────────────────────────────────────────
 QT += quick quick3d core network webengine webenginewidgets
+#concurrent
+
+LIBS += -lgrpc++ -lgrpc -lprotobuf -lpthread -ldl -lssl -lcrypto
 
 # ─── CONFIGURATION ───────────────────────────────────────────
 CONFIG += c++17 qtconsole
@@ -23,10 +26,9 @@ SOURCES += \
     src/core/main.cpp \
     src/filesystem/VirtualFileTreeModel/VirtualFileTreeModel.cpp \
     src/models/ModelProvider.cpp \
-    src/proto/nanopb/pb_common.c \
-    src/proto/nanopb/pb_decode.c \
-    src/proto/nanopb/pb_encode.c \
-    src/proto/protocol.pb.c \
+    src/network/GrpcClientHandler.cpp \
+    src/proto/protocol.grpc.pb.cpp \
+    src/proto/protocol.pb.cpp \
     src/network/TcpClientConnectionHandler.cpp \
     src/theme/Theme.cpp
 
@@ -34,10 +36,8 @@ SOURCES += \
 HEADERS += \
     src/filesystem/VirtualFileTreeModel/VirtualFileTreeModel.h \
     src/models/ModelProvider.h \
-    src/proto/nanopb/pb.h \
-    src/proto/nanopb/pb_common.h \
-    src/proto/nanopb/pb_decode.h \
-    src/proto/nanopb/pb_encode.h \
+    src/network/GrpcClientHandler.h \
+    src/proto/protocol.grpc.pb.h \
     src/proto/protocol.pb.h \
     src/network/TcpClientConnectionHandler.h \
     src/theme/Theme.h
@@ -53,6 +53,7 @@ CONFIG += qmltypes
 QML_IMPORT_NAME = ThemeModule
 QML_IMPORT_MAJOR_VERSION = 1
 INCLUDEPATH += $$PWD/src/theme
+INCLUDEPATH += $$PWD/src/proto
 
 # ─── DEFINES ─────────────────────────────────────────────────
 #DEFINES += QT_QUICK3D_PROFILE=1

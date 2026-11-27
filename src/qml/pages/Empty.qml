@@ -11,7 +11,7 @@ Rectangle {
     id: root
     color: Theme.bgColor
 
-    signal backEmpty()
+    signal close()
 
     Text {
         anchors.centerIn: parent
@@ -28,7 +28,7 @@ Rectangle {
 
     Row {
         id: bottomRow
-        visible: tcpClient.connected
+//        visible: tcpClient.connected
         anchors.bottom: parent.bottom
         anchors.bottomMargin: parent.height * .1
         anchors.horizontalCenter: parent.horizontalCenter
@@ -39,7 +39,7 @@ Rectangle {
             buttonText: "НАЗАД"
             statusColor: "#D4A574"
             indicatorVisible: false
-            onClicked: root.backEmpty()
+            onClicked: root.close()
         }
 //        Components.TacticalButton {
 //            buttonText: "ВВОД"

@@ -5,7 +5,7 @@
 import QtQuick 2.15
 import ThemeModule 1.0
 
-Item {
+    Item {
     id: root
     width: parent.width
     height: rowHeight + (expanded && node.children && node.children.length > 0 ? childrenRepeater.height : 0)
@@ -13,12 +13,13 @@ Item {
     property var node: ({})
     property bool expanded: false
     property string selectedPath: ""   // ← путь выбранного файла
+    property real fontSize: 14.0
 
     signal fileSelected(string filePath)
     signal itemClicked(string filePath)
     signal itemDoubleClicked(string filePath)
 
-    property int rowHeight: 30
+    property int rowHeight: 20
 
     // ─── Строка элемента ──────────────────────────────────────
     Rectangle {
@@ -36,11 +37,11 @@ Item {
             spacing: 8
 
             Text {
-                height: 50
+                height: root.rowHeight//50
                 text: (!node.isFile && node.children && node.children.length > 0) ? (expanded ? "▼ " : "▶ ") : ""
                 color: Theme.textColor
                 verticalAlignment: Text.AlignVCenter
-                font.pixelSize: 14
+                font.pixelSize: root.fontSize //14
                 visible: !node.isFile && node.children && node.children.length > 0
                 MouseArea {
                     anchors.fill: parent
@@ -49,19 +50,19 @@ Item {
             }
 
             Text {
-                height: 50
+                height: root.rowHeight//50
                 text: node.isFile ? "📄 " : ""
                 color: Theme.textColor
                 verticalAlignment: Text.AlignVCenter
-                font.pixelSize: 16
+                font.pixelSize: root.fontSize //16
             }
 
             Text {
-                height: 50
+                height: root.rowHeight//50
                 text: node.name || ""
                 color: Theme.textColor
                 verticalAlignment: Text.AlignVCenter
-                font { family: Theme.fontFamily; pixelSize: 14 }
+                font { family: Theme.fontFamily; pixelSize: root.fontSize /*14*/ }
             }
         }
 
@@ -103,10 +104,17 @@ Item {
                 source: "DirectoryItem.qml"
                 onLoaded: {
                     item.node = modelData
-                    // ← Создаём привязку для selectedPath
+                    // ← Создаём привязки
                     item.selectedPath = Qt.binding(function() {
                         return root.selectedPath
                     })
+                    item.fontSize = Qt.binding(function() {
+                        return root.fontSize
+                    })
+                    item.rowHeight = Qt.binding(function() {
+                        return root.rowHeight
+                    })
+
                     // Пробрасываем сигналы
                     item.itemClicked.connect(root.itemClicked)
                     item.itemDoubleClicked.connect(root.itemDoubleClicked)

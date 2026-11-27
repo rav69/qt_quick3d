@@ -16,6 +16,7 @@ Rectangle {
     color: Theme.bgColor
 
     property string titleDialogWindow: ""
+    property int typeDialogWindow: 0
 
     // ДАННЫЕ МОДЕЛЕЙ
     readonly property var nameModels: [
@@ -38,29 +39,17 @@ Rectangle {
         { modelIndex: 5, cameraPosition: Qt.vector3d(0, 0, 90),   rotationDuration: 8000 },
         { modelIndex: 7, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
         { modelIndex: 8, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-
         { modelIndex: 0, cameraPosition: Qt.vector3d(0, 25, 150), rotationDuration: 8000 },
         { modelIndex: 1, cameraPosition: Qt.vector3d(0, 10, 150), rotationDuration: 8000 },
         { modelIndex: 3, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-        { modelIndex: 4, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-        { modelIndex: 5, cameraPosition: Qt.vector3d(0, 0, 90),   rotationDuration: 8000 },
-        { modelIndex: 7, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-        { modelIndex: 8, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-
-        { modelIndex: 0, cameraPosition: Qt.vector3d(0, 25, 150), rotationDuration: 8000 },
-        { modelIndex: 1, cameraPosition: Qt.vector3d(0, 10, 150), rotationDuration: 8000 },
-        { modelIndex: 3, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-        { modelIndex: 4, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-        { modelIndex: 5, cameraPosition: Qt.vector3d(0, 0, 90),   rotationDuration: 8000 },
-        { modelIndex: 7, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 },
-        { modelIndex: 8, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 }
+        { modelIndex: 4, cameraPosition: Qt.vector3d(0, 15, 90),  rotationDuration: 8000 }
     ]
 
-    signal backGroup()
-    signal getFilesGroup()
-//    signal uploadGroup()
-    signal deleteGroup()
-    signal saveGroup()
+    signal close()
+    signal loadFile()
+    signal saveFile()
+    signal deleteFile()
+    signal openSettingsSourceFromGroup(var sourceData)
 
 // ─── HEADER ────────────────────────────────────────────────
     Text {
@@ -83,7 +72,7 @@ Rectangle {
     // SwipeView с моделями
     SwipeView {
         id: view
-        visible: tcpClient.connected
+        visible: grpcClient.connected
         currentIndex: 0
         anchors.fill: parent
 
@@ -91,70 +80,30 @@ Rectangle {
             model: pagesConfig
 
             delegate: Components.ModelCard {
-                displayName: nameModels[modelData.modelIndex][0]
+                widthVal: root.width / 2
+                heightVal: root.height / 2
+                modelText: nameModels[modelData.modelIndex][0]
                 modelName: nameModels[modelData.modelIndex][1]
                 modelScale: nameModels[modelData.modelIndex][2]
                 rotationDuration: modelData.rotationDuration
                 cameraPosition: modelData.cameraPosition
+
+                onOpenSettingsSource: {
+                    openSettingsSourceFromGroup({
+                        text: nameModels[modelData.modelIndex][0],
+                        name: nameModels[modelData.modelIndex][1],
+                        scale: nameModels[modelData.modelIndex][2],
+                        camera: modelData.cameraPosition,
+                        duration: modelData.rotationDuration
+                    })
+                }
             }
-        }
-    }
-
-    Column {
-        id: leftColumn
-        visible: tcpClient.connected
-        anchors.left: parent.left
-        anchors.leftMargin: 40
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 78
-        z: 10
-
-        Components.TacticalButton {
-            buttonText: "УРОВЕНЬ ПОДЧ."
-            statusColor: "#7CB342"
-            onClicked: console.log("▶ Уровень подчиненности")
-        }
-        Components.TacticalButton {
-            buttonText: "ТИП ИСТОЧНИКА"
-            statusColor: "#D4A574"
-            onClicked: console.log("▶ Тип источника")
-        }
-        Components.TacticalButton {
-            buttonText: "КООРДИНАТЫ"
-            statusColor: "#7CB342"
-            onClicked: console.log("▶ Координаты")
-        }
-    }
-
-    Column {
-        id: rightColumn
-        visible: tcpClient.connected
-        anchors.right: parent.right
-        anchors.rightMargin: 40
-        anchors.verticalCenter: parent.verticalCenter
-        spacing: 78
-        z: 10
-
-        Components.TacticalButton {
-            buttonText: "ТИП АПД"
-            statusColor: "#D4A574"
-            onClicked: console.log("▶ Тип АПД")
-        }
-        Components.TacticalButton {
-            buttonText: "БОЕГОТОВНОСТЬ"
-            statusColor: "#E74C3C"
-            onClicked: console.log("▶ Боеготовность")
-        }
-        Components.TacticalButton {
-            buttonText: "II-й УРОВЕНЬ"
-            statusColor: "#7CB342"
-            onClicked: console.log("▶ Второй уровень")
         }
     }
 
     Row {
         id: smartIndicatorCarousel
-        visible: tcpClient.connected
+        visible: grpcClient.connected
         anchors.bottom: view.bottom
         anchors.bottomMargin: parent.height * .2
         anchors.horizontalCenter: parent.horizontalCenter
@@ -205,7 +154,7 @@ Rectangle {
 
     Row {
         id: bottomRow
-        visible: tcpClient.connected
+        visible: grpcClient.connected
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 40
         anchors.horizontalCenter: parent.horizontalCenter
@@ -216,43 +165,59 @@ Rectangle {
             buttonText: "НАЗАД"
             indicatorVisible: false
             onClicked: {
-                root.backGroup()
+                root.close()
             }
         }
         Components.TacticalButton {
             buttonText: "ЗАГРУЗИТЬ"
             indicatorVisible: false
             onClicked: {
-                root.titleDialogWindow = "ЗАГРУЗИТЬ ИСХОДНЫЕ ДАННЫЕ"
-                root.getFilesGroup()
-            }
-        }
-        Components.TacticalButton {
-            buttonText: "УДАЛИТЬ"
-            indicatorVisible: false
-            onClicked: {
-                root.titleDialogWindow = "СОХРАНИТЬ ИСХОДНЫЕ ДАННЫЕ"
-                root.deleteGroup()
+                root.typeDialogWindow = 0
+                console.log("type:", root.typeDialogWindow)
+                root.loadFile()
             }
         }
         Components.TacticalButton {
             buttonText: "СОХРАНИТЬ"
             indicatorVisible: false
             onClicked: {
-                root.titleDialogWindow = "УДАЛИТЬ ИСХОДНЫЕ ДАННЫЕ"
-                root.saveGroup()
+                root.typeDialogWindow = 1
+                console.log("type:", root.typeDialogWindow)
+                root.saveFile()
+            }
+        }
+        Components.TacticalButton {
+            buttonText: "УДАЛИТЬ"
+            indicatorVisible: false
+            onClicked: {
+                root.typeDialogWindow = 2
+                console.log("type:", root.typeDialogWindow)
+                root.deleteFile()
             }
         }
     }
 
-    Components.FileListOverlay {
+    Components.OverlayListFiles {
         id: fileListOverlay
+//        dialogConfig: ({
+//            0: { title: "ЗАГРУЗИТЬ ФАЙЛЫ", button: "ЗАГРУЗИТЬ" },
+//            1: { title: "СОХРАНИТЬ ФАЙЛЫ", button: "СОХРАНИТЬ" },
+//            2: { title: "УДАЛИТЬ ФАЙЛЫ", button: "УДАЛИТЬ" }
+//        })
         anchors.fill: parent
-        title: root.titleDialogWindow
+        typeDialogWindow: root.typeDialogWindow
 
-        onFileSelected: {
-            console.log("Выбран файл:", filePath)
-            tcpClient.sendFileOpen(filePath)
+        onLoadFile: {
+            console.log("Загружаем файл:", filePath)
+            grpcClient.sendOpenFile(filePath)
+        }
+        onSaveFile: {
+            console.log("Сохраняем файл:", filePath)
+            grpcClient.sendSaveFile(filePath)
+        }
+        onDeleteFile: {
+            console.log("Удаляем файл:", filePath)
+            grpcClient.sendDeleteFile(filePath)
         }
         onClosed: {
             // дополнительная логика при закрытии
@@ -260,19 +225,35 @@ Rectangle {
     }
 
     Connections {
-        target: tcpClient
+//        target: tcpClient
+        target: grpcClient
 
         function onGroupingFilesReceived(filePaths) {
+            console.log("onGroupingFilesReceived")
             fileListOverlay.updateFileList(filePaths)
             fileListOverlay.visible = true
         }
 
         function onFileOpenResult(success, message) {
-            if (success) {
-                console.log("✅ Файл открыт:", message)
-            } else {
-                console.warn("❌ Ошибка:", message)
-            }
+            console.log("Open success:", success, "| message:", message)
+//            if (success) {
+//                console.log("Файл открыт:", message)
+//            } else {
+//                console.warn("Ошибка:", message)
+//            }
+        }
+
+        function onFileSaveResult(success, message) {
+            console.log("Save success:", success, "| message:", message)
+        }
+
+        function onFileDeleteResult(success, message) {
+            console.log("Delete success:", success, "| message:", message)
+//            if (success) {
+//                console.log("Файл удалён:", message)
+//            } else {
+//                console.warn("Ошибка:", message)
+//            }
         }
     }
 }

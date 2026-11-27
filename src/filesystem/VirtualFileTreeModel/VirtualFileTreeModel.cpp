@@ -1,12 +1,20 @@
 #include "VirtualFileTreeModel.h"
 #include <QDebug>
 
-VirtualFileTreeModel::VirtualFileTreeModel(QObject *parent) : QAbstractItemModel(parent) {}
+VirtualFileTreeModel::VirtualFileTreeModel(QObject *parent)
+    : QAbstractItemModel(parent)
+    , m_root(new Node)
+{
+    m_root->name = "/";
+    m_root->isFile = false;
+}
 
 QStringList VirtualFileTreeModel::filePaths() const { return m_filePaths; }
 
 void VirtualFileTreeModel::setFilePaths(const QStringList &paths)
 {
+    qDebug() << "groupingFilesReceived F:" << paths;
+
     if (m_filePaths == paths) return;
     m_filePaths = paths;
     buildTree(paths);
@@ -21,33 +29,35 @@ void VirtualFileTreeModel::loadFromPaths(const QStringList &paths)
 void VirtualFileTreeModel::buildTree(const QStringList &paths)
 {
     beginResetModel();
-    m_root = Node{"/", false, {}};
-    m_nodeMap.clear();
+    m_root.reset(new Node);
+    m_root->name = "/";
+    m_root->isFile = false;
 
     for (const QString &fullPath : paths) {
         QStringList parts = fullPath.split('/', Qt::SkipEmptyParts);
-        Node *current = &m_root;
+        Node *current = m_root.get();
 
         for (int i = 0; i < parts.size(); ++i) {
             const QString &part = parts[i];
             bool isFile = (i == parts.size() - 1);
 
             // ищем дочерний узел с таким именем
-            bool found = false;
-            for (int j = 0; j < current->children.size(); ++j) {
-                if (current->children[j].name == part) {
-                    current = &current->children[j];
-                    found = true;
+            Node *next = nullptr;
+            for (const auto &child : current->children) {
+                if (child->name == part) {
+                    next = child.get();
                     break;
                 }
             }
-            if (!found) {
-                Node newNode{part, isFile, {}};
-                current->children.append(newNode);
-                Node *newNodePtr = &current->children.last();
-                newNodePtr->parent = current;
-                current = newNodePtr;
+            if (!next) {
+                auto newNode = std::make_unique<Node>();
+                newNode->name = part;
+                newNode->isFile = isFile;
+                newNode->parent = current;
+                next = newNode.get();
+                current->children.push_back(std::move(newNode));
             }
+            current = next;
         }
     }
     endResetModel();
@@ -57,9 +67,9 @@ QModelIndex VirtualFileTreeModel::index(int row, int column, const QModelIndex &
 {
     if (!hasIndex(row, column, parent)) return QModelIndex();
     Node *parentNode = nodeFromIndex(parent);
-    if (!parentNode) parentNode = const_cast<Node*>(&m_root);
-    if (row < 0 || row >= parentNode->children.size()) return QModelIndex();
-    return createIndex(row, column, &parentNode->children[row]);
+    if (!parentNode) parentNode = m_root.get();
+    if (row < 0 || row >= static_cast<int>(parentNode->children.size())) return QModelIndex();
+    return createIndex(row, column, parentNode->children[row].get());
 }
 
 QModelIndex VirtualFileTreeModel::parent(const QModelIndex &child) const
@@ -74,8 +84,8 @@ QModelIndex VirtualFileTreeModel::parent(const QModelIndex &child) const
 int VirtualFileTreeModel::rowCount(const QModelIndex &parent) const
 {
     Node *parentNode = nodeFromIndex(parent);
-    if (!parentNode) parentNode = const_cast<Node*>(&m_root);
-    return parentNode->children.size();
+    if (!parentNode) parentNode = m_root.get();
+    return static_cast<int>(parentNode->children.size());
 }
 
 int VirtualFileTreeModel::columnCount(const QModelIndex &parent) const
@@ -98,12 +108,15 @@ QVariant VirtualFileTreeModel::data(const QModelIndex &index, int role) const
 
 QModelIndex VirtualFileTreeModel::indexForNode(const Node *node, int column) const
 {
-    if (!node || node == &m_root) return QModelIndex();
+    if (!node || node == m_root.get()) return QModelIndex();
     Node *parentNode = node->parent;
     if (!parentNode) return QModelIndex();
-    int row = parentNode->children.indexOf(const_cast<Node&>(*node));
-    if (row == -1) return QModelIndex();
-    return createIndex(row, column, const_cast<Node*>(node));
+    for (int row = 0; row < static_cast<int>(parentNode->children.size()); ++row) {
+        if (parentNode->children[row].get() == node) {
+            return createIndex(row, column, const_cast<Node*>(node));
+        }
+    }
+    return QModelIndex();
 }
 
 VirtualFileTreeModel::Node *VirtualFileTreeModel::nodeFromIndex(const QModelIndex &index) const

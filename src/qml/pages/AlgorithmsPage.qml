@@ -11,7 +11,7 @@ Rectangle {
     id: root
     color: Theme.bgColor
 
-    signal backAlgo()
+    signal close()
 
     // ─── HEADER ────────────────────────────────────────────────
     Text {
@@ -71,7 +71,7 @@ Rectangle {
             buttonText: "НАЗАД"
             statusColor: "#D4A574"
             indicatorVisible: false
-            onClicked: root.backAlgo()
+            onClicked: root.close()
         }
 //        Components.TacticalButton {
 //            buttonText: "ВВОД"

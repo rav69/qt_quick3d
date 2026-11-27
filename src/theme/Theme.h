@@ -18,6 +18,7 @@ class Theme : public QObject
     // Цвета
     Q_PROPERTY(QColor bgColor READ bgColor NOTIFY themeChanged)
     Q_PROPERTY(QColor cardColor READ cardColor NOTIFY themeChanged)
+    Q_PROPERTY(QColor btnColor READ btnColor NOTIFY themeChanged)
     Q_PROPERTY(QColor accentColor READ accentColor NOTIFY themeChanged)
     Q_PROPERTY(QColor accentDim READ accentDim NOTIFY themeChanged)
     Q_PROPERTY(QColor warningColor READ warningColor NOTIFY themeChanged)
@@ -57,6 +58,7 @@ public:
     // Геттеры
     QColor bgColor() const { return m_bgColor; }
     QColor cardColor() const { return m_cardColor; }
+    QColor btnColor() const { return m_btnColor; }
     QColor accentColor() const { return m_accentColor; }
     QColor accentDim() const { return m_accentDim; }
     QColor warningColor() const { return m_warningColor; }
@@ -88,6 +90,7 @@ signals:
 private:
     QColor m_bgColor;
     QColor m_cardColor;
+    QColor m_btnColor;
     QColor m_accentColor;
     QColor m_accentDim;
     QColor m_warningColor;

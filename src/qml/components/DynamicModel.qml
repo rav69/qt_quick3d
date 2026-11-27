@@ -11,8 +11,8 @@ Node {
     property bool debugInfo: false
     property string modelName: "f117"
     property vector3d modelScale: Qt.vector3d(1, 1, 1)
-
     Component.onCompleted: {
+        console.log("Материал успешно загружен из:", rootNode.modelName);
         var meshUrls = modelProvider.getMeshUrls(modelName);
         var materialUrl = modelProvider.getMaterialQmlUrl(modelName);
 

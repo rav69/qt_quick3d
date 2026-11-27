@@ -10,7 +10,8 @@ Rectangle {
     id: root
     anchors.fill: parent
     color: Theme.bgColor
-    visible: !tcpClient.connected
+//    visible: !tcpClient.connected
+    visible: !grpcClient.connected
 
     // ─── RADIO INTERFERENCE ──────────────────────────────────
     Rectangle {

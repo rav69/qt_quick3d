@@ -12,40 +12,16 @@ import ".." as Components
 Item {
     id: root
 
-    property string displayName: ""
+    property string modelText: ""
     property string modelName: ""
+//    property string modelType: ""
     property real modelScale: 1.0
     property vector3d cameraPosition: Qt.vector3d(0, 25, 150)
     property int rotationDuration: 8000
+    property real widthVal: parent.width / 2
+    property real heightVal: parent.width / 2
 
-    // Карточка с 3D моделью
-    Rectangle {
-        id: card
-        width: parent.width / 2
-        height: parent.height / 2
-        anchors.centerIn: parent
-        color: Theme.cardColor
-        radius: Theme.cartRadius
-        border.width: Theme.cartBorderWidth
-        border.color: Theme.cartBorderColor
-
-        // Тактические скобки
-        TacticalCorners {
-            anchors.fill: parent
-            cornerSize: 25
-            cornerThickness: 3
-            cornerColor: Theme.accentColor
-        }
-
-        ModelViewer {
-            anchors.fill: parent
-            anchors.margins: 10
-            modelName: root.modelName
-            modelScale: root.modelScale
-            rotationDuration: root.rotationDuration
-            cameraPosition: root.cameraPosition
-        }
-    }
+    signal openSettingsSource()
 
     // Заголовок модели
     Text {
@@ -53,7 +29,8 @@ Item {
         anchors.bottomMargin: parent.height * .03
         anchors.horizontalCenter: parent.horizontalCenter
 
-        text: root.displayName
+//        text: root.modelName
+        text: root.modelText
         color: Theme.textHighlight
         font {
             pixelSize: Theme.titleFontSize
@@ -69,6 +46,41 @@ Item {
             color: Theme.accentColor
             transparentBorder: true
             opacity: 0.6
+        }
+    }
+
+    // Карточка с 3D моделью
+    Rectangle {
+        id: card
+        width: root.widthVal
+        height: root.heightVal
+        anchors.centerIn: parent
+        color: Theme.cardColor
+        radius: Theme.cartRadius
+        border.width: Theme.cartBorderWidth
+        border.color: Theme.cartBorderColor
+
+        // Тактические скобки
+        TacticalCorners {
+            anchors.fill: parent
+            cornerSize: Theme.cornerMarkSize //25
+            cornerThickness: Theme.cornerMarkThick //3
+            cornerColor: Theme.accentColor
+        }
+
+        ModelViewer {
+            anchors.fill: parent
+            anchors.margins: 10
+//            modelName: root.modelType
+            modelName: root.modelName
+            modelScale: root.modelScale
+            rotationDuration: root.rotationDuration
+            cameraPosition: root.cameraPosition
+        }
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            onClicked: openSettingsSource()
         }
     }
 
@@ -101,7 +113,7 @@ Item {
 //    property real modelScale: 1.0
 //    property vector3d cameraPosition: Qt.vector3d(0, 25, 150)
 //    property int rotationDuration: 8000
-//    property string displayName: ""
+//    property string modelName: ""
 
 //    // Ссылка на тему (проксируется сверху)
 //    property QtObject theme: Theme { }
@@ -132,7 +144,7 @@ Item {
 //        anchors.bottomMargin: parent.height * 0.1
 //        anchors.horizontalCenter: parent.horizontalCenter
 
-//        text: root.displayName
+//        text: root.modelName
 //        color: theme.textColor
 //        font.pixelSize: theme.textBaseFontSize
 //        font.bold: true

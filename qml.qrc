@@ -2,9 +2,10 @@
     <qresource prefix="/qml">
         <file alias="components/DirectoryItem.qml">src/qml/components/DirectoryItem.qml</file>
         <file alias="components/DynamicModel.qml">src/qml/components/DynamicModel.qml</file>
-        <file alias="components/FileListOverlay.qml">src/qml/components/FileListOverlay.qml</file>
         <file alias="components/ModelCard.qml">src/qml/components/ModelCard.qml</file>
         <file alias="components/ModelViewer.qml">src/qml/components/ModelViewer.qml</file>
+        <file alias="components/OverlayListData.qml">src/qml/components/OverlayListData.qml</file>
+        <file alias="components/OverlayListFiles.qml">src/qml/components/OverlayListFiles.qml</file>
         <file alias="components/SingleModel.qml">src/qml/components/SingleModel.qml</file>
         <file alias="components/StatusBar.qml">src/qml/components/StatusBar.qml</file>
         <file alias="components/StatusIndicator.qml">src/qml/components/StatusIndicator.qml</file>
@@ -17,5 +18,6 @@
         <file alias="pages/GroupingPage.qml">src/qml/pages/GroupingPage.qml</file>
         <file alias="pages/MapPage.qml">src/qml/pages/MapPage.qml</file>
         <file alias="pages/NoConnectionPage.qml">src/qml/pages/NoConnectionPage.qml</file>
+        <file alias="pages/SingleSourcePage.qml">src/qml/pages/SingleSourcePage.qml</file>
     </qresource>
 </RCC>

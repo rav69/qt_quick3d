@@ -1,6 +1,10 @@
 #pragma once
 #include <QAbstractItemModel>
 #include <QStringList>
+#include <QVector>
+#include <QHash>
+#include <memory>
+#include <vector>
 
 class VirtualFileTreeModel : public QAbstractItemModel
 {
@@ -28,20 +32,18 @@ signals:
 private:
     struct Node {
         QString name;
-        bool isFile;
-        QVector<Node> children;
+        bool isFile = false;
         Node *parent = nullptr;
-
-        bool operator==(const Node &other) const {
-            return this == &other; // сравниваем по адресу
-        }
+        // Узлы хранятся в стабильных кучевых ячейках (unique_ptr), поэтому
+        // добавление детей не инвалидирует указатели из internalPointer.
+        std::vector<std::unique_ptr<Node>> children;
     };
 
-    Node m_root;
-    QHash<QString, Node*> m_nodeMap; // для быстрого поиска
+    std::unique_ptr<Node> m_root;
     void buildTree(const QStringList &paths);
     QModelIndex indexForNode(const Node *node, int column) const;
     Node *nodeFromIndex(const QModelIndex &index) const;
 
     QStringList m_filePaths;
 };
+

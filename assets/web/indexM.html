@@ -30,7 +30,7 @@
             center: [37.76, 55.64], // [широта, долгота] - Москва
             zoom: 12,
             baseLayer: new maptalks.TileLayer('base', {
-                urlTemplate: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+                urlTemplate: 'http://192.9.2.100:8082/?mbtiles=Google_Sat_RU_SD.mbtiles&z={z}&x={x}&y={y}',
                 subdomains: ['a', 'b', 'c'],
                 attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             })

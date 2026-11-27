@@ -1,7 +1,12 @@
 {
     "server": {
-        "address": "192.9.192.215",
-        "port": 8089
+        "address": "192.9.192.5",
+        "port": 11175
+    },
+    "keepalive": {
+        "time_ms": 10000,
+        "timeout_ms": 5000,
+        "permit_without_calls": true
     },
     "heartbeat": {
         "interval_ms": 2000,

@@ -16,10 +16,13 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script>
         var map = L.map('map').setView([55.76, 37.64], 12);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        L.tileLayer('http://192.9.2.100:8082/?mbtiles=Google_Sat_RU_SD.mbtiles&z={z}&x={x}&y={y}', {
             attribution: '&copy; OpenStreetMap contributors',
             maxZoom: 19
         }).addTo(map);
     </script>
 </body>
 </html>
+
+<!-- https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png -->
+<!-- http://192.9.2.100:8082/?mbtiles=Google_Sat_RU_SD.mbtiles&z={z}&x={x}&y={y} -->

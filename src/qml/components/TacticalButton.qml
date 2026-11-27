@@ -15,6 +15,7 @@ Item {
     property color statusColor: "#7CB342"
     property bool isActive: false
     property bool indicatorVisible: true
+    property real buttonFontSize: Theme.buttonFontSize
 
     signal clicked()
 
@@ -22,8 +23,8 @@ Item {
         id: btnBody
         anchors.fill: parent
         radius: Theme.buttonRadius
-        color: mouseArea.pressed ? Qt.darker(Theme.cardColor, 1.3)
-                                 : (mouseArea.containsMouse ? Qt.lighter(Theme.cardColor, 1.2) : Theme.cardColor)
+        color: mouseArea.pressed ? Qt.darker(Theme.btnColor, 1.3)
+                                 : (mouseArea.containsMouse ? Qt.lighter(Theme.btnColor, 1.2) : Theme.btnColor)
         border.width: mouseArea.containsMouse ? Theme.buttonBorderWidth + 1 : Theme.buttonBorderWidth
         border.color: mouseArea.pressed ? Theme.textHighlight
                                         : (mouseArea.containsMouse ? Theme.accentColor : Theme.accentDim)
@@ -64,7 +65,7 @@ Item {
                                      : (mouseArea.containsMouse ? Theme.textHighlight : Theme.textColor)
             font {
                 family: Theme.fontFamily
-                pixelSize: Theme.buttonFontSize
+                pixelSize: buttonFontSize
                 bold: true
                 capitalization: Font.AllUppercase
                 letterSpacing: 1.2

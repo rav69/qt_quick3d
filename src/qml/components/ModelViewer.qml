@@ -28,7 +28,11 @@ View3D {
     DynamicModel {
         id: model
         modelName: root.modelName
-        scale: Qt.vector3d(root.modelScale, root.modelScale, root.modelScale)
+        // Масштаб применяется к каждому мешу внутри DynamicModel (он читает
+        // именно modelScale). Раньше здесь задавался только Node.scale,
+        // который DynamicModel при создании мешей не использовал — из-за
+        // этого масштаб модели фактически игнорировался.
+        modelScale: Qt.vector3d(root.modelScale, root.modelScale, root.modelScale)
 
         NumberAnimation on eulerRotation.y {
             from: 0
