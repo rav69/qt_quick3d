@@ -114,6 +114,27 @@ ApplicationWindow {
         grpcClient.connectionStatusChanged.connect(updatePage)
     }
 
+    // ─── WORK MODE (sync с сервером через proto) ─────────────
+    Connections {
+        target: grpcClient
+
+        // Начальное состояние переключателя, полученное с сервера при загрузке.
+        function onWorkModeReceived(mode) {
+            workModeSwitch.checked = mode
+        }
+
+        // Сервер подтвердил (или отклонил) смену режима — синхронизируем UI.
+        function onWorkModeSetResult(success, mode, message) {
+            if (success) {
+                workModeSwitch.checked = mode
+            } else {
+                console.log("SetWorkMode failed:", message)
+                // Откат к актуальному состоянию сервера.
+                grpcClient.sendGetWorkMode()
+            }
+        }
+    }
+
 
     // ─── STACKVIEW (main content container) ──────────────────
     StackView {
@@ -215,7 +236,17 @@ ApplicationWindow {
 
             Item {
                 width: menuDrawer.width
-                height: parent.height - menuItems.height - 51
+                height: parent.height - menuItems.height - 51 - (workModeSwitch ? workModeSwitch.height : 50)
+            }
+
+            Components.WorkModeSwitch {
+                id: workModeSwitch
+                width: menuDrawer.width
+                height: 50
+                label: "Режим работы"
+                onToggled: function(checked) {
+                    grpcClient.sendSetWorkMode(checked)
+                }
             }
 
             Rectangle {
@@ -266,8 +297,7 @@ ApplicationWindow {
     // ─── MENU TOGGLE BUTTON ──────────────────────────────────
     Rectangle {
         id: menuButton
-//        visible: mainStack.depth === 1 && tcpClient.connected
-        visible: mainStack.depth === 1 && grpcClient.connected
+//        visible: mainStack.depth === 1 && grpcClient.connected
         width: root.width * .04
         height: menuButton.width
         anchors.bottom: parent.bottom

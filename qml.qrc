@@ -11,6 +11,7 @@
         <file alias="components/StatusIndicator.qml">src/qml/components/StatusIndicator.qml</file>
         <file alias="components/TacticalButton.qml">src/qml/components/TacticalButton.qml</file>
         <file alias="components/TacticalCorners.qml">src/qml/components/TacticalCorners.qml</file>
+        <file alias="components/WorkModeSwitch.qml">src/qml/components/WorkModeSwitch.qml</file>
         <file alias="main.qml">src/qml/main.qml</file>
         <file alias="pages/AlgorithmsPage.qml">src/qml/pages/AlgorithmsPage.qml</file>
         <file alias="pages/Empty.qml">src/qml/pages/Empty.qml</file>

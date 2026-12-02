@@ -10,6 +10,8 @@ service FieldOpsService {
     rpc DeleteFile(FileDeleteRequest) returns (FileDeleteResponse);
     rpc GetListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
     rpc GetListTypesByCategory(ListTypesByCategoryRequest) returns (ListTypesByCategoryResponse);
+    rpc GetWorkMode(WorkModeRequest) returns (WorkModeResponse);
+    rpc SetWorkMode(SetWorkModeRequest) returns (SetWorkModeResponse);
 }
 
 // Messages
@@ -63,5 +65,19 @@ message ListTypesByCategoryResponse {
 }
 message ListTypesByCategory {
     string name = 1;
+}
+
+// WorkMode
+message WorkModeRequest {}
+message WorkModeResponse {
+    bool mode = 1;
+}
+message SetWorkModeRequest {
+    bool mode = 1;
+}
+message SetWorkModeResponse {
+    bool success = 1;
+    bool mode = 2;
+    string message = 3;
 }
 

@@ -1,10 +1,10 @@
 #!/bin/bash
 
 # delete
-rm protocol.grpc.pb.cpp
-rm protocol.pb.cpp
-rm protocol.grpc.pb.h
-rm protocol.pb.h
+rm -f protocol.grpc.pb.cpp
+rm -f protocol.pb.cpp
+rm -f protocol.grpc.pb.h
+rm -f protocol.pb.h
 
 # protoc --cpp_out=. --grpc_out=. --plugin=protoc-gen-grpc=`which grpc_cpp_plugin` proto/protocol.proto
 protoc --cpp_out=. --grpc_out=. --plugin=protoc-gen-grpc=`which grpc_cpp_plugin` protocol.proto

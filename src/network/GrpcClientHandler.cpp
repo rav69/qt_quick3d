@@ -170,6 +170,8 @@ void GrpcClientHandler::connectToServer()
             if (ok) {
                 self->updateConnectionState(true, "Connected");
                 self->stopReconnectTimer(); // успех – останавливаем таймер переподключения
+                // Запрашиваем текущий режим работы сразу после установки связи.
+                self->sendGetWorkMode();
             } else {
                 self->updateConnectionState(false, "Connection timeout");
                 // Запускаем переподключение через задержку
@@ -399,7 +401,7 @@ void GrpcClientHandler::sendGetListTypesByCategory(const QString &category)
                     for (const auto &type : response.types()) {
                         types.append(QString::fromStdString(type.name()));
                     }
-                    emit listTypesReceived(types);
+                    emit /*listTypesReceived*/listTypesByCategoryReceived(types);
                     qDebug(lcGrpcClient) << "listTypesReceived :" << types;
                 } catch (const std::exception &e) {
                     handleRpcError("GetListTypesByCategory", e.what());
@@ -412,6 +414,87 @@ void GrpcClientHandler::sendGetListTypesByCategory(const QString &category)
         grpc::ClientContext context;
         context.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(15));
         auto status = stub->GetListTypesByCategory(&context, request, &response);
+        if (!status.ok())
+            throw std::runtime_error(status.error_message());
+        return response;
+    });
+
+    watcher->setFuture(future);
+}
+
+void GrpcClientHandler::sendGetWorkMode()
+{
+    fieldops::WorkModeRequest request;
+    qDebug(lcGrpcClient) << "sendGetWorkMode";
+
+    auto stub = stubSnapshot();
+    if (!stub) {
+        qCWarning(lcGrpcClient) << "GetWorkMode: stub not ready";
+        emit stateChanged("Connecting");
+        startReconnectTimer();
+        return;
+    }
+
+    auto *watcher = new QFutureWatcher<fieldops::WorkModeResponse>(this);
+    connect(watcher, &QFutureWatcher<fieldops::WorkModeResponse>::finished,
+            this, [this, watcher]() {
+                try {
+                    auto response = watcher->result();
+                    emit workModeReceived(response.mode());
+                    qDebug(lcGrpcClient) << "workModeReceived :" << response.mode();
+                } catch (const std::exception &e) {
+                    handleRpcError("GetWorkMode", e.what());
+                }
+                watcher->deleteLater();
+            });
+
+    QFuture<fieldops::WorkModeResponse> future = QtConcurrent::run([stub, request]() -> fieldops::WorkModeResponse {
+        fieldops::WorkModeResponse response;
+        grpc::ClientContext context;
+        context.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(10));
+        auto status = stub->GetWorkMode(&context, request, &response);
+        if (!status.ok())
+            throw std::runtime_error(status.error_message());
+        return response;
+    });
+
+    watcher->setFuture(future);
+}
+
+void GrpcClientHandler::sendSetWorkMode(bool mode)
+{
+    fieldops::SetWorkModeRequest request;
+    request.set_mode(mode);
+    qDebug(lcGrpcClient) << "sendSetWorkMode :" << mode;
+
+    auto stub = stubSnapshot();
+    if (!stub) {
+        qCWarning(lcGrpcClient) << "SetWorkMode: stub not ready";
+        emit stateChanged("Connecting");
+        startReconnectTimer();
+        return;
+    }
+
+    auto *watcher = new QFutureWatcher<fieldops::SetWorkModeResponse>(this);
+    connect(watcher, &QFutureWatcher<fieldops::SetWorkModeResponse>::finished,
+            this, [this, watcher]() {
+                try {
+                    auto response = watcher->result();
+                    emit workModeSetResult(response.success(), response.mode(),
+                                           QString::fromStdString(response.message()));
+                    qDebug(lcGrpcClient) << "workModeSetResult :" << response.success() << response.mode();
+                } catch (const std::exception &e) {
+                    emit workModeSetResult(false, false, QString::fromUtf8(e.what()));
+                    handleRpcError("SetWorkMode", e.what());
+                }
+                watcher->deleteLater();
+            });
+
+    QFuture<fieldops::SetWorkModeResponse> future = QtConcurrent::run([stub, request]() -> fieldops::SetWorkModeResponse {
+        fieldops::SetWorkModeResponse response;
+        grpc::ClientContext context;
+        context.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(10));
+        auto status = stub->SetWorkMode(&context, request, &response);
         if (!status.ok())
             throw std::runtime_error(status.error_message());
         return response;

@@ -63,6 +63,10 @@ public slots:
     void sendGetListCategories();
     void sendGetListTypesByCategory(const QString &category);
 
+    // Режим работы: чтение текущего состояния с сервера и установка нового.
+    void sendGetWorkMode();
+    void sendSetWorkMode(bool mode);
+
 signals:
     void connectionStatusChanged(bool connected);
     void stateChanged(const QString &state);
@@ -72,6 +76,10 @@ signals:
     void fileSaveResult(bool success, const QString &message);   // задел: SaveFile пока не реализован
     void listCategoriesReceived(const QStringList &listCategories);
     void listTypesByCategoryReceived(const QStringList &listTypes);
+    // Текущий режим работы, полученный с сервера.
+    void workModeReceived(bool mode);
+    // Результат установки режима работы (success, фактический режим, сообщение).
+    void workModeSetResult(bool success, bool mode, const QString &message);
 
 private slots:
     void checkChannelState();
