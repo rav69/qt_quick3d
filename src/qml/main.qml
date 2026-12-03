@@ -20,6 +20,7 @@ ApplicationWindow {
     color: Theme.bgColor
 
     property bool ready: false
+    property bool lastWorkMode: false   // последнее подтверждённое сервером состояние
 
     function openMenuItem(index, page) {
         switch(index) {
@@ -114,23 +115,24 @@ ApplicationWindow {
         grpcClient.connectionStatusChanged.connect(updatePage)
     }
 
-    // ─── WORK MODE (sync с сервером через proto) ─────────────
+    // ─── WORK MODE (sync с сервером через WatchState) ─────────
     Connections {
         target: grpcClient
 
-        // Начальное состояние переключателя, полученное с сервера при загрузке.
-        function onWorkModeReceived(mode) {
-            workModeSwitch.checked = mode
+        // Снимок состояния из WatchState (приходит сразу после подписки,
+        // и при каждом изменении на сервере). UI меняется только отсюда.
+        function onStateSnapshotReceived(workMode, version) {
+            root.lastWorkMode = workMode
+            workModeSwitch.checked = workMode
         }
 
-        // Сервер подтвердил (или отклонил) смену режима — синхронизируем UI.
+        // Сервер подтвердил (или отклонил) команду смены режима.
+        // Фактическое состояние всё равно придёт через WatchState.
         function onWorkModeSetResult(success, mode, message) {
-            if (success) {
-                workModeSwitch.checked = mode
-            } else {
+            if (!success) {
                 console.log("SetWorkMode failed:", message)
-                // Откат к актуальному состоянию сервера.
-                grpcClient.sendGetWorkMode()
+                // Откат к последнему подтверждённому сервером состоянию.
+                workModeSwitch.checked = root.lastWorkMode
             }
         }
     }
@@ -297,7 +299,7 @@ ApplicationWindow {
     // ─── MENU TOGGLE BUTTON ──────────────────────────────────
     Rectangle {
         id: menuButton
-//        visible: mainStack.depth === 1 && grpcClient.connected
+        visible: mainStack.depth === 1 && grpcClient.connected
         width: root.width * .04
         height: menuButton.width
         anchors.bottom: parent.bottom

@@ -13,6 +13,9 @@
 
 #include <atomic>
 #include <memory>
+#include <thread>
+#include <mutex>
+#include <cstdint>
 
 #include <grpcpp/grpcpp.h>
 #include "../proto/protocol.grpc.pb.h"
@@ -63,8 +66,7 @@ public slots:
     void sendGetListCategories();
     void sendGetListTypesByCategory(const QString &category);
 
-    // Режим работы: чтение текущего состояния с сервера и установка нового.
-    void sendGetWorkMode();
+    // Режим работы: установка нового значения (команда; состояние придёт из WatchState).
     void sendSetWorkMode(bool mode);
 
 signals:
@@ -76,8 +78,9 @@ signals:
     void fileSaveResult(bool success, const QString &message);   // задел: SaveFile пока не реализован
     void listCategoriesReceived(const QStringList &listCategories);
     void listTypesByCategoryReceived(const QStringList &listTypes);
-    // Текущий режим работы, полученный с сервера.
-    void workModeReceived(bool mode);
+    // Снимок состояния сервера, приходящий из WatchState (стрим).
+    // workMode — текущий режим, version — монотонная версия снимка.
+    void stateSnapshotReceived(bool workMode, quint64 version);
     // Результат установки режима работы (success, фактический режим, сообщение).
     void workModeSetResult(bool success, bool mode, const QString &message);
 
@@ -98,6 +101,12 @@ private:
     // Общая обработка ошибочной ветки RPC-ответа.
     void handleRpcError(const QString &rpcName, const QString &what);
 
+    // ── WatchState (server-streaming) ──
+    // Запускает поток подписки на состояние. Идемпотентно: если уже запущен — ничего.
+    void startWatch();
+    // Останавливает поток подписки (TryCancel + join).
+    void stopWatch();
+
     ClientConfig m_cfg;
 
     mutable QMutex m_stubMutex;                                 // защищает m_channel/m_stub
@@ -109,4 +118,15 @@ private:
     std::atomic<bool> m_connected{false};
     std::atomic<bool> m_graceful{false};
     std::atomic<bool> m_connecting{false};   // флаг, что идёт попытка подключения
+
+    // ── Состояние watch-потока ──
+    std::thread              m_watchThread;
+    std::recursive_mutex     m_watchThreadMutex;  // владение m_watchThread (start/stop)
+    std::atomic<bool>        m_watchStop{false};
+    std::atomic<bool>        m_watchRunning{false};
+    std::mutex               m_watchMutex;        // защищает m_watchCtx
+    grpc::ClientContext     *m_watchCtx = nullptr; // для TryCancel из другого потока
+    std::atomic<quint64>     m_lastVersion{0};    // отбрасываем устаревшие снимки (в рамках epoch)
+    std::atomic<quint64>     m_lastEpoch{0};      // «поколение» сервера (меняется при рестарте)
+    std::atomic<int>         m_reconnectAttempt{0}; // для экспоненциального backoff
 };

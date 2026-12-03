@@ -2,6 +2,15 @@ syntax = "proto3";
 
 package fieldops;
 
+// ============================================================
+// ЕДИНЫЙ ИСТОЧНИК ИСТИНЫ для контракта клиент <-> сервер.
+//   Клиент: qt_quick3d/src/proto/
+//   Сервер: grpc/proto/
+// Генерация обеих сторон: ../proto/create_proto.sh
+// НЕ редактируйте копии в src/proto и grpc/proto вручную —
+// правьте этот файл и запускайте create_proto.sh.
+// ============================================================
+
 // Service Definition
 service FieldOpsService {
 //    rpc WatchFleet(WatchRequest) returns (stream FleetUpdate);
@@ -10,8 +19,8 @@ service FieldOpsService {
     rpc DeleteFile(FileDeleteRequest) returns (FileDeleteResponse);
     rpc GetListCategories(ListCategoriesRequest) returns (ListCategoriesResponse);
     rpc GetListTypesByCategory(ListTypesByCategoryRequest) returns (ListTypesByCategoryResponse);
-    rpc GetWorkMode(WorkModeRequest) returns (WorkModeResponse);
     rpc SetWorkMode(SetWorkModeRequest) returns (SetWorkModeResponse);
+    rpc WatchState(StateRequest) returns (stream StateSnapshot);
 }
 
 // Messages
@@ -67,10 +76,16 @@ message ListTypesByCategory {
     string name = 1;
 }
 
-// WorkMode
-message WorkModeRequest {}
-message WorkModeResponse {
-    bool mode = 1;
+// WorkMode / State
+// Состояние сервера отдаётся одним снимком (снапшотом) через WatchState.
+// Добавление нового свойства состояния = новое поле в StateSnapshot,
+// клиенту не нужно менять механизм подписки.
+message StateRequest {}
+message StateSnapshot {
+    uint64 version = 1;      // монотонно растёт при каждом изменении в рамках epoch
+    bool work_mode = 2;      // режим работы
+    uint64 epoch = 3;        // «поколение» сервера: меняется при каждом рестарте
+    // ... будущие свойства состояния добавляются здесь
 }
 message SetWorkModeRequest {
     bool mode = 1;
@@ -80,4 +95,3 @@ message SetWorkModeResponse {
     bool mode = 2;
     string message = 3;
 }
-

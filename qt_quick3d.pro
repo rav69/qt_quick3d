@@ -29,7 +29,6 @@ SOURCES += \
     src/network/GrpcClientHandler.cpp \
     src/proto/protocol.grpc.pb.cpp \
     src/proto/protocol.pb.cpp \
-    src/network/TcpClientConnectionHandler.cpp \
     src/theme/Theme.cpp
 
 # ─── HEADER FILES ────────────────────────────────────────────
@@ -39,7 +38,6 @@ HEADERS += \
     src/network/GrpcClientHandler.h \
     src/proto/protocol.grpc.pb.h \
     src/proto/protocol.pb.h \
-    src/network/TcpClientConnectionHandler.h \
     src/theme/Theme.h
 
 # ─── RESOURCES ───────────────────────────────────────────────

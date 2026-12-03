@@ -39,5 +39,5 @@ Rectangle {
         height: 50
     }
 
-//    NoConnectionPage {}
+    NoConnectionPage {}
 }

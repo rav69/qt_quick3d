@@ -12,7 +12,6 @@
 
 #include "../filesystem/VirtualFileTreeModel/VirtualFileTreeModel.h"
 #include "../network/GrpcClientHandler.h"
-//#include "../network/TcpClientConnectionHandler.h"
 #include "../models/ModelProvider.h"
 #include "../theme/Theme.h"
 
@@ -55,33 +54,6 @@ int main(int argc, char *argv[])
     QObject::connect(&grpcClient, &GrpcClientHandler::groupingFilesReceived,
                      &treeModel, &VirtualFileTreeModel::setFilePaths);
 
-    // ── TCP Client Setup ──────────────────────────
-//    auto cfg = TcpClientConnectionHandler::loadConfig(cfgPath);
-//    TcpClientConnectionHandler tcpClient(cfg);
-//    VirtualFileTreeModel treeModel;
-
-//    QObject::connect(&tcpClient, &TcpClientConnectionHandler::connectionStatusChanged,
-//        [&cfg](bool connected) {
-//            if (connected)
-//                qInfo() << cfg.logPrefix << "[CONNECTED] Server connection established";
-//            else
-//                qWarning() << cfg.logPrefix << "[DISCONNECTED] Server connection lost";
-//        });
-//    QObject::connect(&tcpClient, &TcpClientConnectionHandler::stateChanged,
-//        [&cfg](const QString &state) {
-//            qDebug() << cfg.logPrefix << "State:" << state;
-//        });
-//    QObject::connect(&tcpClient, &TcpClientConnectionHandler::dataReceived,
-//        [&cfg](const QByteArray &data) {
-//            qDebug() << cfg.logPrefix << "Data received:" << data;
-//        });
-//    QObject::connect(&tcpClient, &TcpClientConnectionHandler::heartbeatLost,
-//        [&cfg]() {
-//            qCritical() << cfg.logPrefix << "[HEARTBEAT LOST] Server unreachable!";
-//        });
-//    QObject::connect(&tcpClient, &TcpClientConnectionHandler::groupingFilesReceived,
-//                     &treeModel, &VirtualFileTreeModel::setFilePaths);
-
     QQmlApplicationEngine engine;
     ModelProvider modelProvider;
     // Theme зарегистрирован в QML как синглтон (QML_ELEMENT/QML_SINGLETON) через
@@ -90,7 +62,6 @@ int main(int argc, char *argv[])
     engine.rootContext()->setContextProperty("virtualFileTreeModel", &treeModel);
     engine.rootContext()->setContextProperty("modelProvider", &modelProvider);
     engine.rootContext()->setContextProperty("grpcClient", &grpcClient);
-//    engine.rootContext()->setContextProperty("tcpClient", &tcpClient);
     engine.load(QUrl(QStringLiteral("qrc:/qml/main.qml")));
     if (engine.rootObjects().isEmpty()) {
         qCritical() << "Failed to load QML";

@@ -12,6 +12,7 @@
 #include <QVariantMap>
 #include <QtConcurrent/QtConcurrent>
 #include <QThread>
+#include <QRandomGenerator>
 
 Q_LOGGING_CATEGORY(lcGrpcClient, "grpc.client")
 
@@ -105,6 +106,7 @@ GrpcClientHandler::GrpcClientHandler(const ClientConfig &cfg, QObject *parent)
 GrpcClientHandler::~GrpcClientHandler()
 {
     m_graceful.store(true);
+    stopWatch();
     stopReconnectTimer();
     disconnectFromServer();
 }
@@ -168,10 +170,11 @@ void GrpcClientHandler::connectToServer()
                 return;
             self->m_connecting.store(false); // сбрасываем флаг
             if (ok) {
+                self->m_reconnectAttempt.store(0); // сброс backoff
                 self->updateConnectionState(true, "Connected");
                 self->stopReconnectTimer(); // успех – останавливаем таймер переподключения
-                // Запрашиваем текущий режим работы сразу после установки связи.
-                self->sendGetWorkMode();
+                // Подписываемся на состояние (первый снапшот придёт сразу).
+                self->startWatch();
             } else {
                 self->updateConnectionState(false, "Connection timeout");
                 // Запускаем переподключение через задержку
@@ -185,6 +188,7 @@ void GrpcClientHandler::disconnectFromServer()
 {
     m_graceful.store(true);
     m_connecting.store(false);
+    stopWatch();
     stopReconnectTimer();
     m_stateTimer->stop();
     {
@@ -422,43 +426,110 @@ void GrpcClientHandler::sendGetListTypesByCategory(const QString &category)
     watcher->setFuture(future);
 }
 
-void GrpcClientHandler::sendGetWorkMode()
+// ─── WatchState (server-streaming) ───────────────────────
+void GrpcClientHandler::startWatch()
 {
-    fieldops::WorkModeRequest request;
-    qDebug(lcGrpcClient) << "sendGetWorkMode";
+    std::lock_guard<std::recursive_mutex> wl(m_watchThreadMutex);
 
     auto stub = stubSnapshot();
     if (!stub) {
-        qCWarning(lcGrpcClient) << "GetWorkMode: stub not ready";
-        emit stateChanged("Connecting");
-        startReconnectTimer();
+        qCWarning(lcGrpcClient) << "WatchState: stub not ready";
         return;
     }
 
-    auto *watcher = new QFutureWatcher<fieldops::WorkModeResponse>(this);
-    connect(watcher, &QFutureWatcher<fieldops::WorkModeResponse>::finished,
-            this, [this, watcher]() {
-                try {
-                    auto response = watcher->result();
-                    emit workModeReceived(response.mode());
-                    qDebug(lcGrpcClient) << "workModeReceived :" << response.mode();
-                } catch (const std::exception &e) {
-                    handleRpcError("GetWorkMode", e.what());
-                }
-                watcher->deleteLater();
-            });
+    // Перед новым стартом обязательно завершаем предыдущий поток (если он ещё жив).
+    // Иначе присваивание joinable std::thread вызывает std::terminate().
+    if (m_watchThread.joinable()) {
+        {
+            std::lock_guard<std::mutex> lk(m_watchMutex);
+            if (m_watchCtx)
+                m_watchCtx->TryCancel();
+        }
+        m_watchStop.store(true);
+        if (m_watchThread.get_id() == std::this_thread::get_id())
+            m_watchThread.detach();
+        else
+            m_watchThread.join();
+    }
 
-    QFuture<fieldops::WorkModeResponse> future = QtConcurrent::run([stub, request]() -> fieldops::WorkModeResponse {
-        fieldops::WorkModeResponse response;
+    m_watchStop.store(false);
+    m_watchRunning.store(true);
+    qCInfo(lcGrpcClient) << "WatchState: subscribing...";
+
+    m_watchThread = std::thread([this, stub]() {
+        fieldops::StateRequest request;
         grpc::ClientContext context;
-        context.set_deadline(std::chrono::system_clock::now() + std::chrono::seconds(10));
-        auto status = stub->GetWorkMode(&context, request, &response);
-        if (!status.ok())
-            throw std::runtime_error(status.error_message());
-        return response;
-    });
+        {
+            std::lock_guard<std::mutex> lk(m_watchMutex);
+            m_watchCtx = &context;
+        }
 
-    watcher->setFuture(future);
+        auto reader = stub->WatchState(&context, request);
+        fieldops::StateSnapshot snap;
+
+        // Читаем поток до закрытия/отмены.
+        while (!m_watchStop.load() && reader->Read(&snap)) {
+            const bool    workMode = snap.work_mode();
+            const quint64 version  = static_cast<quint64>(snap.version());
+            const quint64 epoch    = static_cast<quint64>(snap.epoch());
+
+            // Правило применения снимка:
+            //  - если epoch изменился (сервер перезапустился / новое поколение) —
+            //    принимаем безусловно и сбрасываем версию (version у сервера снова с 0);
+            //  - иначе отбрасываем устаревшие/дублирующиеся снимки по version.
+            if (epoch != m_lastEpoch.load()) {
+                m_lastEpoch.store(epoch);
+                m_lastVersion.store(version);
+            } else {
+                if (version <= m_lastVersion.load())
+                    continue;
+                m_lastVersion.store(version);
+            }
+
+            QMetaObject::invokeMethod(this, [this, workMode, version]() {
+                emit stateSnapshotReceived(workMode, version);
+            }, Qt::QueuedConnection);
+        }
+
+        grpc::Status status = reader->Finish();
+
+        {
+            std::lock_guard<std::mutex> lk(m_watchMutex);
+            m_watchCtx = nullptr;
+        }
+        m_watchRunning.store(false);
+
+        if (!m_watchStop.load()) {
+            qCWarning(lcGrpcClient) << "WatchState ended:" << QString::fromStdString(status.error_message());
+            // Стрим оборвался (сервер пропал). Переподключением управляет
+            // checkChannelState/onReconnectTimeout — клиент ждёт возврата сервера.
+            QMetaObject::invokeMethod(this, [this]() {
+                emit stateChanged("Watch ended");
+            }, Qt::QueuedConnection);
+        }
+    });
+}
+
+void GrpcClientHandler::stopWatch()
+{
+    std::lock_guard<std::recursive_mutex> wl(m_watchThreadMutex);
+
+    {
+        std::lock_guard<std::mutex> lk(m_watchMutex);
+        if (m_watchCtx)
+            m_watchCtx->TryCancel();
+    }
+    m_watchStop.store(true);
+
+    if (m_watchThread.joinable()) {
+        if (m_watchThread.get_id() == std::this_thread::get_id()) {
+            // Вызов из самого watch-потока — отцепляем, чтобы не было self-join.
+            m_watchThread.detach();
+        } else {
+            m_watchThread.join();
+        }
+    }
+    m_watchRunning.store(false);
 }
 
 void GrpcClientHandler::sendSetWorkMode(bool mode)
@@ -573,8 +644,25 @@ void GrpcClientHandler::startReconnectTimer(int delayMs)
 {
     if (m_reconnectTimer->isActive()) return;
     if (m_graceful.load()) return;
-    qCDebug(lcGrpcClient) << "Starting reconnect timer with delay" << delayMs << "ms";
-    m_reconnectTimer->start(delayMs);
+
+    int delay = delayMs;
+    // Если вызывают «дефолтно» (без явной задержки) — считаем экспоненциальный
+    // backoff с джиттером, чтобы N клиентов не ломились на сервер одновременно.
+    if (delayMs == 2000) {
+        const int attempt = m_reconnectAttempt.fetch_add(1);
+        long backoff = static_cast<long>(m_cfg.reconnectBaseMs);
+        for (int i = 0; i < attempt && backoff < m_cfg.reconnectMaxMs; ++i)
+            backoff *= 2;
+        if (backoff > m_cfg.reconnectMaxMs)
+            backoff = m_cfg.reconnectMaxMs;
+        // Джиттер ±20%, но не меньше 200 мс.
+        const double jitter = 0.8 + (QRandomGenerator::global()->bounded(400) / 1000.0); // 0.8..1.2
+        delay = static_cast<int>(backoff * jitter);
+        if (delay < 200) delay = 200;
+    }
+
+    qCDebug(lcGrpcClient) << "Starting reconnect timer with delay" << delay << "ms";
+    m_reconnectTimer->start(delay);
 }
 
 void GrpcClientHandler::stopReconnectTimer()
